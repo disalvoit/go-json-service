@@ -39,4 +39,21 @@ go run ./cmd/server 127.0.0.1:8080
 *measurable* instead of merely asserted. They are the only two routes that are
 not part of the API.
 
+## Performance (episode 7)
+
+```bash
+go test -bench . -benchmem -count 5           # ns/op, B/op, allocs/op
+go test -bench List10k -memprofile x && go tool pprof -top -alloc_space x
+go test ./heldout/ -run Perf -v               # the budget test: FAILS on main
+```
+
+`main` is the starter: `GET /tasks` rebuilds and re-encodes the whole list on
+every read — 2.80 ms, 455 KB/op over 10 000 tasks. The `perf` branch caches the
+encoded body and invalidates it on write: 339 ns, 16 B/op, and the budget test
+passes. The whole change is `git diff main..perf`.
+
+`bench_test.go` is a benchmark (prints numbers). `heldout/perf_test.go` is a
+budget (asserts them): 250 µs / 64 KB / 24 allocs, run by `go test`, no `-bench`
+flag, so a regression fails CI instead of waiting for someone to read a graph.
+
 Module `tasks`, Go 1.24, standard library only — no router, no framework.
